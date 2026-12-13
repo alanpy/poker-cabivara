@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { conectarFirebase } from "./firebase";
 import { SEED } from "./seed";
 
@@ -1622,12 +1622,98 @@ function RankingTemporada({ temporada }) {
   );
 }
 
+/* Premiación: pódio con los 3 primeros, confeti y el audio del campeón */
+function ModalPremiacion({ filas, nombreTemp, onCerrar }) {
+  useEffect(() => {
+    sonar("ultimo_eliminado_mesa.mp3");
+    return () => {
+      try {
+        const a = getAudio("ultimo_eliminado_mesa.mp3");
+        a.pause();
+        a.currentTime = 0;
+      } catch (e) {}
+    };
+  }, []);
+  const colores = ["#E8863A", "#F2C14E", "#2F5D48", "#C0392B", "#3B82C4", "#A9744F"];
+  const confeti = useMemo(
+    () =>
+      Array.from({ length: 70 }, (_, i) => ({
+        left: Math.random() * 100,
+        delay: Math.random() * 3,
+        dur: 2.6 + Math.random() * 2.4,
+        color: colores[i % colores.length],
+        w: 6 + Math.random() * 6,
+        rot: Math.random() * 360,
+      })),
+    []
+  );
+  const podio = [
+    { f: filas[1], pos: 2, medalla: "🥈", alto: 90, capi: 54 },
+    { f: filas[0], pos: 1, medalla: "🏆", alto: 125, capi: 70 },
+    { f: filas[2], pos: 3, medalla: "🥉", alto: 72, capi: 50 },
+  ];
+  return (
+    <div className="lc-modal lc-premio-fondo" onClick={onCerrar}>
+      <div className="lc-confeti" aria-hidden="true">
+        {confeti.map((c, i) => (
+          <span
+            key={i}
+            style={{
+              left: c.left + "%",
+              width: c.w,
+              height: c.w * 0.45,
+              background: c.color,
+              animationDelay: c.delay + "s",
+              animationDuration: c.dur + "s",
+              transform: "rotate(" + c.rot + "deg)",
+            }}
+          />
+        ))}
+      </div>
+      <div className="lc-modal-caja lc-premio" onClick={(e) => e.stopPropagation()}>
+        <div className="lc-premio-tit">🏆 Premiación · Temporada {nombreTemp}</div>
+        <div className="lc-podio">
+          {podio.map(({ f, pos, medalla, alto, capi }) => (
+            <div key={pos} className={"lc-podio-col p" + pos}>
+              {f ? (
+                <>
+                  <div className="lc-podio-capi">
+                    <Capi size={capi} />
+                  </div>
+                  <div className="lc-podio-nombre">{adornar(f.nombre)}</div>
+                  <div className="lc-podio-pts">{f.puntos} pts</div>
+                </>
+              ) : (
+                <div className="lc-podio-nombre">—</div>
+              )}
+              <div className="lc-podio-escalon" style={{ height: alto }}>
+                <span>{medalla}</span>
+                <b>{pos}º</b>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="lc-premio-acc">
+          <button className="lc-btn" onClick={() => sonar("ultimo_eliminado_mesa.mp3")}>
+            🔊 Otra vez
+          </button>
+          <button className="lc-btn primario" onClick={onCerrar}>
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TabRanking({ data, raiz }) {
   const cfg = data.config;
   const { filas, nPos, cerrados } = calcularRanking(data);
   const anteriores = raiz.temporadas
     .filter((t) => t.id !== raiz.temporadaActualId)
     .sort((a, b) => b.nombre.localeCompare(a.nombre));
+  const [premiacion, setPremiacion] = useState(false);
+  const tempActual = raiz.temporadas.find((t) => t.id === raiz.temporadaActualId);
 
   return (
     <div>
@@ -1642,6 +1728,9 @@ function TabRanking({ data, raiz }) {
         </div>
       ) : (
         <>
+          <button className="lc-btn primario lc-btn-premio" onClick={() => setPremiacion(true)}>
+            🏆 Premiación
+          </button>
           <p className="lc-nota">
             Puntos por posición: {cfg.puntos.map((p, i) => `${i + 1}º=${p}`).join(" · ")}
           </p>
@@ -1663,6 +1752,13 @@ function TabRanking({ data, raiz }) {
             <RankingTemporada key={t.id} temporada={t} />
           ))}
         </>
+      )}
+      {premiacion && (
+        <ModalPremiacion
+          filas={filas}
+          nombreTemp={tempActual ? tempActual.nombre : ""}
+          onCerrar={() => setPremiacion(false)}
+        />
       )}
     </div>
   );
@@ -2296,4 +2392,33 @@ const css = `
   box-shadow:0 0 0 2.5px rgba(217,160,18,.35), 0 3px 10px rgba(217,160,18,.22);}
 .lc-jug.campeon .lc-jug-nombre{font-size:17.5px;}
 .lc-trofeo{font-size:22px; line-height:1;}
+/* --- premiación --- */
+.lc-btn-premio{width:100%; margin-bottom:10px; font-size:16px;}
+.lc-premio-fondo{align-items:center; z-index:60; overflow:hidden;}
+.lc-premio{position:relative; z-index:2; border-radius:20px; margin:0 12px; text-align:center;
+  animation:lcpremio .5s ease-out;}
+@keyframes lcpremio{from{opacity:0; transform:scale(.85);}to{opacity:1; transform:scale(1);}}
+.lc-premio-tit{font-weight:800; font-size:17px; margin:4px 0 14px;}
+.lc-podio{display:flex; align-items:flex-end; justify-content:center; gap:6px;}
+.lc-podio-col{flex:1; display:flex; flex-direction:column; align-items:center; min-width:0;}
+.lc-podio-capi{animation:lcwiggle 1.4s ease-in-out infinite;}
+.lc-podio-col.p1 .lc-podio-capi{animation-duration:.9s;}
+.lc-podio-nombre{font-weight:800; font-size:14px; margin-top:4px; max-width:100%;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.lc-podio-col.p1 .lc-podio-nombre{font-size:17px; color:var(--naranja);}
+.lc-podio-pts{font-size:12px; color:var(--suave); margin-bottom:6px;}
+.lc-podio-escalon{width:100%; border-radius:12px 12px 0 0; background:var(--felt); color:#fff;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+  padding-top:8px; gap:2px; font-size:22px;}
+.lc-podio-escalon b{font-size:15px;}
+.lc-podio-col.p1 .lc-podio-escalon{background:linear-gradient(#F2C14E,#E8863A);}
+.lc-podio-col.p2 .lc-podio-escalon{background:linear-gradient(#D9DDE2,#A9B0B8);}
+.lc-podio-col.p3 .lc-podio-escalon{background:linear-gradient(#D9A06B,#A9744F);}
+.lc-premio-acc{display:flex; gap:8px; margin-top:14px;}
+.lc-premio-acc .lc-btn{flex:1;}
+.lc-confeti{position:absolute; inset:0; pointer-events:none; z-index:3;}
+.lc-confeti span{position:absolute; top:-12px; border-radius:2px; opacity:.9;
+  animation-name:lcconfeti; animation-timing-function:linear; animation-iteration-count:infinite;}
+@keyframes lcconfeti{0%{top:-12px; translate:0 0; rotate:0deg;}
+  100%{top:105%; translate:30px 0; rotate:720deg;}}
 `;
