@@ -1625,10 +1625,10 @@ function RankingTemporada({ temporada }) {
 /* Premiación: pódio con los 3 primeros, confeti y el audio del campeón */
 function ModalPremiacion({ filas, nombreTemp, onCerrar }) {
   useEffect(() => {
-    sonar("ultimo_eliminado_mesa.mp3");
+    sonar("premiacion.mp3");
     return () => {
       try {
-        const a = getAudio("ultimo_eliminado_mesa.mp3");
+        const a = getAudio("premiacion.mp3");
         a.pause();
         a.currentTime = 0;
       } catch (e) {}
@@ -1694,7 +1694,7 @@ function ModalPremiacion({ filas, nombreTemp, onCerrar }) {
           ))}
         </div>
         <div className="lc-premio-acc">
-          <button className="lc-btn" onClick={() => sonar("ultimo_eliminado_mesa.mp3")}>
+          <button className="lc-btn" onClick={() => sonar("premiacion.mp3")}>
             🔊 Otra vez
           </button>
           <button className="lc-btn primario" onClick={onCerrar}>
